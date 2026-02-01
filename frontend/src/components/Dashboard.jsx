@@ -1,15 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, ChevronRight, Bell, RefreshCw, ChevronLeft } from 'lucide-react';
 import { studentInfo, subjects, calculateSGPA, timetable, syllabusStatus } from '../mockData';
-import { Button } from './ui/button';
 import { Card } from './ui/card';
 
 const Dashboard = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('Dashboard');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [currentDay, setCurrentDay] = useState(4); // Friday
+  const [currentDay, setCurrentDay] = useState(4);
   const [syllabusPage, setSyllabusPage] = useState(0);
   const itemsPerPage = 13;
 
@@ -31,16 +30,74 @@ const Dashboard = () => {
     navigate('/');
   };
 
-  // Pre-calculate values to avoid complex nested expressions
-  const creditSubjects = subjects.filter(sub => sub.credits > 0 && !sub.auditCourse);
-  const subjectsWithAttendance = subjects.filter(s => s.attendance);
-  const totalAttendance = subjectsWithAttendance.reduce((sum, sub) => sum + sub.attendance, 0);
-  const avgAttendance = (totalAttendance / subjectsWithAttendance.length).toFixed(2);
+  // Memoized computed values
+  const { creditSubjects, avgAttendance, currentTimetable, displayedSyllabusStatus } = useMemo(() => {
+    const creds = subjects.filter(sub => sub.credits > 0 && !sub.auditCourse);
+    const withAtt = subjects.filter(s => s.attendance);
+    const totalAtt = withAtt.reduce((sum, sub) => sum + sub.attendance, 0);
+    const avg = (totalAtt / withAtt.length).toFixed(2);
+    const timetableData = timetable[currentDay];
+    const startIdx = syllabusPage * itemsPerPage;
+    const endIdx = (syllabusPage + 1) * itemsPerPage;
+    const syllData = syllabusStatus.slice(startIdx, endIdx);
+    
+    return {
+      creditSubjects: creds,
+      avgAttendance: avg,
+      currentTimetable: timetableData,
+      displayedSyllabusStatus: syllData
+    };
+  }, [currentDay, syllabusPage]);
 
-  const currentTimetable = timetable[currentDay];
-  const startIdx = syllabusPage * itemsPerPage;
-  const endIdx = (syllabusPage + 1) * itemsPerPage;
-  const displayedSyllabusStatus = syllabusStatus.slice(startIdx, endIdx);
+  const renderSidebarItem = (item, index) => (
+    <div
+      key={index}
+      className="flex items-center justify-between px-4 py-3 mb-1 hover:bg-gray-100 cursor-pointer rounded-lg transition-colors group"
+    >
+      <span className="text-gray-700 text-sm group-hover:text-[#3f4d7d]">{item.name}</span>
+      {item.hasSubmenu && <ChevronRight size={16} className="text-gray-400 group-hover:text-[#3f4d7d]" />}
+    </div>
+  );
+
+  const renderTimetableClass = (cls, idx) => (
+    <div key={idx} className="border-l-4 border-[#3f4d7d] pl-3 py-2">
+      <div className="text-xs text-gray-500">{cls.time}</div>
+      <div className="text-sm font-medium text-gray-800 mt-1">{cls.subject}</div>
+      <div className="text-xs text-gray-500 mt-1">{cls.room}</div>
+    </div>
+  );
+
+  const renderSyllabusBar = (item, idx) => {
+    const barHeight = `${item.percentage}%`;
+    return (
+      <div key={idx} className="flex-1 flex flex-col items-center justify-end">
+        <div 
+          className="w-full bg-[#3f4d7d] rounded-t transition-all hover:bg-[#2e3a5f]"
+          style={{ height: barHeight }}
+        >
+          {item.percentage === 100 && (
+            <div className="text-[8px] text-white text-center pt-1">{item.label}</div>
+          )}
+        </div>
+        <div className="text-[7px] text-gray-600 mt-1 transform -rotate-45 origin-top-left w-16">
+          {item.code}
+        </div>
+      </div>
+    );
+  };
+
+  const renderAttendanceRow = (subject, idx) => (
+    <div key={idx} className="flex items-center justify-between py-2 border-b last:border-0">
+      <div className="flex-1">
+        <div className="text-xs font-medium text-gray-700">{subject.code}</div>
+        <div className="text-xs text-gray-500">{subject.name}</div>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-semibold">{subject.attendance.toFixed(2)}%</span>
+        {subject.eligible && <span className="text-green-600 text-lg">✓</span>}
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -141,15 +198,7 @@ const Dashboard = () => {
         {/* Sidebar */}
         <div className="w-64 bg-white shadow-lg min-h-[calc(100vh-60px)]">
           <div className="p-4">
-            {sidebarItems.map((item, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between px-4 py-3 mb-1 hover:bg-gray-100 cursor-pointer rounded-lg transition-colors group"
-              >
-                <span className="text-gray-700 text-sm group-hover:text-[#3f4d7d]">{item.name}</span>
-                {item.hasSubmenu && <ChevronRight size={16} className="text-gray-400 group-hover:text-[#3f4d7d]" />}
-              </div>
-            ))}
+            {sidebarItems.map(renderSidebarItem)}
           </div>
         </div>
 
@@ -200,13 +249,7 @@ const Dashboard = () => {
                 </button>
               </div>
               <div className="space-y-3">
-                {currentTimetable.classes.map((cls, idx) => (
-                  <div key={idx} className="border-l-4 border-[#3f4d7d] pl-3 py-2">
-                    <div className="text-xs text-gray-500">{cls.time}</div>
-                    <div className="text-sm font-medium text-gray-800 mt-1">{cls.subject}</div>
-                    <div className="text-xs text-gray-500 mt-1">{cls.room}</div>
-                  </div>
-                ))}
+                {currentTimetable.classes.map(renderTimetableClass)}
               </div>
             </Card>
 
@@ -219,21 +262,7 @@ const Dashboard = () => {
               <div className="text-xs text-gray-500 text-right mb-3">31/01/2026 01:03 AM</div>
               <div className="h-48">
                 <div className="flex items-end justify-between h-full gap-1">
-                  {displayedSyllabusStatus.map((item, idx) => (
-                    <div key={idx} className="flex-1 flex flex-col items-center justify-end">
-                      <div 
-                        className="w-full bg-[#3f4d7d] rounded-t transition-all hover:bg-[#2e3a5f]"
-                        style={{ height: `${item.percentage}%` }}
-                      >
-                        {item.percentage === 100 && (
-                          <div className="text-[8px] text-white text-center pt-1">{item.label}</div>
-                        )}
-                      </div>
-                      <div className="text-[7px] text-gray-600 mt-1 transform -rotate-45 origin-top-left w-16">
-                        {item.code}
-                      </div>
-                    </div>
-                  ))}
+                  {displayedSyllabusStatus.map(renderSyllabusBar)}
                 </div>
               </div>
               {syllabusStatus.length > itemsPerPage && (
@@ -267,18 +296,7 @@ const Dashboard = () => {
               </div>
               <div className="text-xs text-gray-500 mb-3">31/01/2026 01:01 AM</div>
               <div className="space-y-2 max-h-52 overflow-y-auto">
-                {subjects.filter(s => s.attendance).map((subject, idx) => (
-                  <div key={idx} className="flex items-center justify-between py-2 border-b last:border-0">
-                    <div className="flex-1">
-                      <div className="text-xs font-medium text-gray-700">{subject.code}</div>
-                      <div className="text-xs text-gray-500">{subject.name}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{subject.attendance.toFixed(2)}%</span>
-                      {subject.eligible && <span className="text-green-600 text-lg">✓</span>}
-                    </div>
-                  </div>
-                ))}
+                {subjects.filter(s => s.attendance).map(renderAttendanceRow)}
               </div>
               <div className="mt-4 flex items-center gap-4 text-xs">
                 <div className="flex items-center gap-1">
