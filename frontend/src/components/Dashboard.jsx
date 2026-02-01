@@ -31,14 +31,16 @@ const Dashboard = () => {
     navigate('/');
   };
 
+  // Pre-calculate values to avoid complex nested expressions
   const creditSubjects = subjects.filter(sub => sub.credits > 0 && !sub.auditCourse);
-  const avgAttendance = (
-    subjects.filter(s => s.attendance).reduce((sum, sub) => sum + sub.attendance, 0) / 
-    subjects.filter(s => s.attendance).length
-  ).toFixed(2);
+  const subjectsWithAttendance = subjects.filter(s => s.attendance);
+  const totalAttendance = subjectsWithAttendance.reduce((sum, sub) => sum + sub.attendance, 0);
+  const avgAttendance = (totalAttendance / subjectsWithAttendance.length).toFixed(2);
 
   const currentTimetable = timetable[currentDay];
-  const displayedSyllabusStatus = syllabusStatus.slice(syllabusPage * itemsPerPage, (syllabusPage + 1) * itemsPerPage);
+  const startIdx = syllabusPage * itemsPerPage;
+  const endIdx = (syllabusPage + 1) * itemsPerPage;
+  const displayedSyllabusStatus = syllabusStatus.slice(startIdx, endIdx);
 
   return (
     <div className="min-h-screen bg-gray-100">
